@@ -1,10 +1,18 @@
-﻿@import "tailwindcss";
+@import "tailwindcss";
 
 @font-face {
   font-family: "Plus Jakarta Sans";
   src: url("./assets/fonts/plus-jakarta-sans-latin-variable.woff2") format("woff2");
   font-style: normal;
   font-weight: 200 800;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Orbitron";
+  src: url("./assets/fonts/orbitron-latin-variable.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400 900;
   font-display: swap;
 }
 
@@ -111,6 +119,11 @@ button {
 
 .site-header--compact {
   padding-inline: 24px;
+}
+
+.navbar,
+.mobile-menu {
+  font-family: "Orbitron", "Plus Jakarta Sans", sans-serif;
 }
 
 .navbar {
@@ -233,15 +246,15 @@ button {
 
 .navbar__links {
   position: absolute;
-  left: 50%;
-  gap: clamp(20px, 2.3vw, 34px);
+  left: calc(50% - clamp(14px, 2.2vw, 36px));
+  gap: clamp(16px, 1.8vw, 25px);
   width: max-content;
   transform: translateX(-50%);
   transition: gap 350ms ease;
 }
 
 .navbar--compact .navbar__links {
-  gap: clamp(16px, 1.8vw, 24px);
+  gap: clamp(14px, 1.5vw, 21px);
 }
 
 .nav-link {
@@ -250,22 +263,40 @@ button {
   align-items: center;
   min-height: 44px;
   color: var(--color-text-secondary);
-  font-size: 14px;
-  font-weight: 550;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.035em;
+  text-transform: uppercase;
   white-space: nowrap;
-  transition: color 180ms ease, transform 180ms ease;
+  transition: color 220ms ease, transform 220ms ease, letter-spacing 220ms ease;
 }
 
-.nav-link:hover {
+.nav-link:hover,
+.nav-link:focus-visible,
+.nav-link--active,
+.mobile-menu__link:hover,
+.mobile-menu__link:focus-visible,
+.mobile-menu__link:active,
+.mobile-menu__link--active {
+  color: var(--color-nav-active);
   transform: translateY(-1px);
 }
 
+.nav-link:hover,
+.nav-link:focus-visible {
+  transform: translateY(-1px);
+  letter-spacing: 0.095em;
+}
+
 .nav-link--active {
-  color: var(--color-nav-active);
   font-weight: 600;
 }
-.mobile-menu__link:hover {
-  color: var(--color-nav-active);
+
+.mobile-menu__link {
+  position: relative;
+  text-transform: uppercase;
+  letter-spacing: 0.065em;
+  transition: color 180ms ease, transform 180ms ease;
 }
 
 .navbar__actions {
@@ -332,6 +363,7 @@ button {
   color: #ffffff;
   font-size: 14px;
   font-weight: 650;
+  letter-spacing: 0.025em;
   white-space: nowrap;
   transition:
     opacity 160ms ease,
@@ -342,9 +374,11 @@ button {
 }
 
 .join-button:hover {
-  background: var(--color-brand-hover);
-  box-shadow: 0 4px 10px rgb(108 76 241 / 22%);
-  transform: translateY(-2px) scale(1.02);
+  border-color: var(--color-text-primary);
+  background: var(--color-text-primary);
+  color: var(--color-page);
+  box-shadow: 0 5px 14px rgb(0 0 0 / 14%);
+  transform: translateY(-2px) scale(1.025);
 }
 
 .join-button__arrow {
@@ -353,11 +387,16 @@ button {
 }
 
 .join-button:hover .join-button__arrow {
-  transform: translate(3px, -3px);
+  transform: translate(4px, -4px) rotate(45deg);
 }
 
 .join-button:active {
-  transform: translateY(0) scale(0.98);
+  box-shadow: none;
+  transform: translateY(0) scale(0.96);
+}
+
+.join-button:focus-visible {
+  outline-color: var(--color-brand-secondary);
 }
 
 .navbar__actions--mobile {
@@ -433,11 +472,3 @@ button {
     width: calc(100vw - 48px);
   }
 }
-
-
-
-
-
-
-
-
