@@ -325,7 +325,7 @@
   .campus-hero__card:nth-child(3) { top: calc(77% + 42px); }
 }
 
-.campus-hero__orbit-bead { stroke: rgb(232 244 255 / 70%); stroke-width: .65; }
+.campus-hero__moving-bead-core { stroke: rgb(232 244 255 / 75%); stroke-width: .65; }
 
 @media (min-width: 1050px) {
   .campus-hero__features .campus-hero__card:nth-child(n) {
@@ -360,22 +360,30 @@
   .campus-hero {
     container-type: inline-size;
     min-height: min(832px, calc(100svh - 80px));
-    background: #e7ebfb url('../../assets/hero/cec-hero-art-plate.webp') center / 100% 100% no-repeat;
+    background: #e7ebfb;
   }
 
-  :root[data-theme="dark"] .campus-hero {
-    background-image: linear-gradient(90deg, #11192df8 0%, #17203ae8 43%, #1e326b36 75%), url('../../assets/hero/cec-hero-art-plate.webp');
-    background-size: 100% 100%;
-    background-position: center;
-    background-repeat: no-repeat;
+  .campus-hero::before {
+    inset: 0;
+    width: auto;
+    height: auto;
+    aspect-ratio: auto;
+    border-radius: 0;
+    background: url('../../assets/hero/cec-hero-art-plate.webp') center / 100% 100% no-repeat;
   }
 
-  .campus-hero::before,
+  :root[data-theme="dark"] .campus-hero { background: #11192d; }
+  :root[data-theme="dark"] .campus-hero::before {
+    background-image:
+      radial-gradient(ellipse 52% 84% at 80% 50%, transparent 0 44%, #13204440 72%, #11192d85 100%),
+      linear-gradient(90deg, #11192d 0%, #141d33fa 25%, #17223bed 39%, #1c294db8 48%, #26385b45 55%, #283a5b00 65%),
+      url('../../assets/hero/cec-hero-art-plate.webp');
+  }
+
   .campus-hero::after,
   .campus-hero__photo,
   .campus-hero__spark,
-  .campus-hero__orbit-track,
-  .campus-hero__orbit-bead { display: none; }
+  .campus-hero__orbit-track { display: none; }
 
   .campus-hero__inner { min-height: 0; }
   .campus-hero__art { grid-column: 2; }
@@ -502,4 +510,44 @@
   }
 
   .campus-hero__card:nth-child(n + 2) .campus-hero__card-button small { white-space: nowrap; }
+}
+
+@keyframes campus-hero-entrance-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes campus-hero-entrance-rise {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .campus-hero[data-entrance="loading"]:not(:focus-within)::before,
+  .campus-hero[data-entrance="loading"]:not(:focus-within) .campus-hero__copy > *,
+  .campus-hero[data-entrance="loading"]:not(:focus-within) .campus-hero__art,
+  .campus-hero[data-entrance="loading"]:not(:focus-within) .campus-hero__footer { opacity: 0; }
+
+  .campus-hero[data-entrance="entering"]:not(:focus-within)::before {
+    animation: campus-hero-entrance-fade 650ms ease-out both;
+  }
+
+  .campus-hero[data-entrance="entering"]:not(:focus-within) .campus-hero__copy > *,
+  .campus-hero[data-entrance="entering"]:not(:focus-within) .campus-hero__footer {
+    animation: campus-hero-entrance-rise 570ms cubic-bezier(.2,.72,.23,1) var(--hero-enter-delay, 0ms) both;
+  }
+
+  .campus-hero[data-entrance="entering"]:not(:focus-within) .campus-hero__art {
+    animation: campus-hero-entrance-fade 640ms ease-out 70ms both;
+  }
+
+  .campus-hero[data-entrance="entering"]:not(:focus-within) .campus-hero__card-button {
+    animation: campus-hero-entrance-fade 540ms ease-out 300ms both;
+  }
+
+  .campus-hero__badge { --hero-enter-delay: 105ms; }
+  .campus-hero h1 { --hero-enter-delay: 165ms; }
+  .campus-hero__description { --hero-enter-delay: 235ms; }
+  .campus-hero__actions { --hero-enter-delay: 300ms; }
+  .campus-hero__footer { --hero-enter-delay: 420ms; }
 }

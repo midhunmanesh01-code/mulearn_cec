@@ -1,7 +1,8 @@
-import { useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { ArrowUpRight, BookOpen, CalendarDays, Mouse, Play, UserRound, Users } from 'lucide-react'
 import campusImage from '../../assets/hero/cec-campus.webp'
 import campusMobile from '../../assets/hero/cec-campus-mobile.webp'
+import desktopArtwork from '../../assets/hero/cec-hero-art-plate.webp'
 import communityAvatars from '../../assets/hero/reference-avatars.webp'
 import './Hero.css'
 
@@ -14,7 +15,7 @@ const features = [
 const campusShape = "M .49 .075 C .59 .029 .77 .027 .91 .045 Q .97 .054 .96 .125 C .95 .18 .88 .225 .88 .32 C .88 .40 .91 .44 .90 .53 C .88 .71 .73 .87 .56 .923 C .37 .984 .16 .969 .104 .829 C .045 .68 .18 .53 .28 .403 C .39 .263 .41 .122 .49 .075 Z"
 const campusSweep = "M .45 0 H 1 V .22 C .91 .25 .85 .32 .85 .43 C .85 .61 .72 .79 .54 .90 C .35 1.015 .12 1.01 .076 .86 C .035 .72 .148 .59 .259 .462 C .368 .337 .427 .161 .45 0 Z"
 type OrbitPoint = { x: number; y: number }
-type OrbitGeometry = { width: number; height: number; rear: string; front: string; loop: string; beads?: OrbitPoint[] }
+type OrbitGeometry = { width: number; height: number; rear: string; front: string; loop: string; beads?: OrbitPoint[]; rearCover?: [number, number] }
 
 function cardCenter(card: HTMLElement): OrbitPoint {
   const [tx, ty] = getComputedStyle(card).translate.split(' ')
@@ -83,7 +84,88 @@ function referenceOrbit(art: HTMLDivElement, hero: HTMLElement, cards: HTMLEleme
     rear: `M ${join} ${rear}`,
     loop: `M ${from} ${front} ${rear} Z`,
     beads: [locate(838, 375), locate(1609, 184)],
+    rearCover: [locate(1104, 0).x, locate(1353, 0).x],
   }
+}
+
+const BEAD_LAP_MS = 18_000
+
+function OrbitBeads({ geometry, fill }: { geometry: OrbitGeometry; fill: string }) {
+  const route = useRef<SVGPathElement>(null)
+  const layer = useRef<SVGGElement>(null)
+  const elapsed = useRef(0)
+
+  useEffect(() => {
+    const path = route.current
+    const group = layer.current
+    if (!path || !group || !geometry.beads) return
+    const beads = Array.from(group.querySelectorAll<SVGGElement>('.campus-hero__moving-bead'))
+    const home = geometry.beads
+    const length = path.getTotalLength()
+    const frontLength = group.ownerSVGElement?.querySelector<SVGPathElement>('.campus-hero__orbit-track')?.getTotalLength() ?? length
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
+    let frame = 0
+    let lastTime = 0
+    let visible = true
+
+    const place = (bead: SVGGElement, point: OrbitPoint, opacity = 1) => {
+      bead.setAttribute('transform', `translate(${point.x.toFixed(2)} ${point.y.toFixed(2)})`)
+      bead.setAttribute('opacity', opacity.toFixed(2))
+    }
+
+    const tick = (now: number) => {
+      elapsed.current = (elapsed.current + (lastTime ? now - lastTime : 0)) % BEAD_LAP_MS
+      lastTime = now
+      const progress = elapsed.current / BEAD_LAP_MS
+      beads.forEach((bead, index) => {
+        const distance = ((progress + index * .5) % 1) * length
+        const point = path.getPointAtLength(distance)
+        const cover = geometry.rearCover
+        const depth = distance > frontLength && cover
+          ? Math.max(0, Math.min(1, (point.x - cover[0]) / 22, (cover[1] - point.x) / 22))
+          : 0
+        place(bead, point, 1 - depth)
+      })
+      frame = requestAnimationFrame(tick)
+    }
+
+    const sync = () => {
+      cancelAnimationFrame(frame)
+      lastTime = 0
+      if (motion.matches) {
+        beads.forEach((bead, index) => place(bead, home[index]))
+      } else if (visible && !document.hidden) {
+        frame = requestAnimationFrame(tick)
+      }
+    }
+
+    const observer = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting
+      sync()
+    })
+    if (group.ownerSVGElement) observer.observe(group.ownerSVGElement)
+    motion.addEventListener('change', sync)
+    document.addEventListener('visibilitychange', sync)
+    sync()
+    return () => {
+      cancelAnimationFrame(frame)
+      observer.disconnect()
+      motion.removeEventListener('change', sync)
+      document.removeEventListener('visibilitychange', sync)
+    }
+  }, [geometry])
+
+  return (
+    <g ref={layer}>
+      <path ref={route} d={geometry.loop} fill="none" stroke="none" />
+      {geometry.beads?.map(({ x, y }, index) => (
+        <g className="campus-hero__moving-bead" key={index} transform={`translate(${x} ${y})`}>
+          <circle r={9.5} fill="#84bcff" opacity=".22" />
+          <circle className="campus-hero__moving-bead-core" r={6.2} fill={`url(#${fill})`} />
+        </g>
+      ))}
+    </g>
+  )
 }
 
 function CampusOrbit({ geometry, id }: { geometry: OrbitGeometry; id: string }) {
@@ -96,7 +178,7 @@ function CampusOrbit({ geometry, id }: { geometry: OrbitGeometry; id: string }) 
     <>
       <svg className="campus-hero__orbit campus-hero__orbit--rear" viewBox={viewBox} aria-hidden="true">
         <path className="campus-hero__orbit-track" d={rear} />
-        <path className="campus-hero__orbit-pulse" d={loop} pathLength={100} />
+        {!beads && <path className="campus-hero__orbit-pulse" d={loop} pathLength={100} />}
       </svg>
       <svg className="campus-hero__orbit campus-hero__orbit--front" viewBox={viewBox} aria-hidden="true">
         <defs>
@@ -115,18 +197,54 @@ function CampusOrbit({ geometry, id }: { geometry: OrbitGeometry; id: string }) 
           </linearGradient>
         </defs>
         <path className="campus-hero__orbit-track" d={front} style={{ stroke: `url(#${gradient})` }} />
-        <path className="campus-hero__orbit-pulse" d={loop} pathLength={100} mask={`url(#${track})`} />
-        {beads?.map(({ x, y }, index) => (
-          <circle className="campus-hero__orbit-bead" key={index} cx={x} cy={y} r={5.7} fill={`url(#${beadFill})`} />
-        ))}
+        {beads ? <OrbitBeads geometry={geometry} fill={beadFill} />
+          : <path className="campus-hero__orbit-pulse" d={loop} pathLength={100} mask={`url(#${track})`} />}
       </svg>
     </>
   )
 }
 
+function useHeroEntrance() {
+  const [phase, setPhase] = useState<'loading' | 'entering' | 'ready'>(() =>
+    typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'ready' : 'loading',
+  )
+
+  useEffect(() => {
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
+    if (motion.matches) return
+
+    const desktop = window.matchMedia('(min-width: 1050px)').matches
+    const narrow = window.matchMedia('(max-width: 700px)').matches
+    const sources = desktop ? [desktopArtwork, communityAvatars] : [narrow ? campusMobile : campusImage]
+    const decoded = sources.map((source) => {
+      const image = new Image()
+      image.src = source
+      return image.decode().catch(() => undefined)
+    })
+    let mounted = true
+    let finish = 0
+    // If an asset stalls or fails, keep the page usable rather than hiding its content.
+    const fallback = window.setTimeout(() => { if (mounted) setPhase('ready') }, 4500)
+    void Promise.all([...decoded, document.fonts.ready]).then(() => {
+      if (!mounted) return
+      window.clearTimeout(fallback)
+      setPhase((current) => current === 'loading' ? 'entering' : current)
+      finish = window.setTimeout(() => { if (mounted) setPhase('ready') }, 1400)
+    })
+    return () => {
+      mounted = false
+      window.clearTimeout(fallback)
+      window.clearTimeout(finish)
+    }
+  }, [])
+
+  return phase
+}
+
 export default function Hero() {
   const [openCard, setOpenCard] = useState<string | null>(null)
   const heroId = useId()
+  const entrance = useHeroEntrance()
   const maskId = `${heroId}-campus-mask`
   const sweepId = `${heroId}-campus-sweep`
 
@@ -163,10 +281,10 @@ export default function Hero() {
   }, [])
 
   return (
-    <section className="campus-hero" aria-labelledby="campus-hero-title">
+    <section className="campus-hero" data-entrance={entrance} aria-labelledby="campus-hero-title">
       <div className="campus-hero__inner">
         <div className="campus-hero__copy">
-          <p className="campus-hero__badge">μLearn SBC <span aria-hidden="true">·</span> CEC</p>
+          <p className="campus-hero__badge">μLearn CEC <span aria-hidden="true">·</span> CHN</p>
           <h1 id="campus-hero-title">Learn. Collaborate. <em>Grow.</em></h1>
           <p className="campus-hero__description">
             A community-driven ecosystem for learners,<br className="campus-hero__desktop-break" /> builders and innovators at College of Engineering Chengannur.
@@ -235,8 +353,8 @@ export default function Hero() {
           <img className="campus-hero__reference-avatars" src={communityAvatars} alt="" width={114} height={36} loading="lazy" />
           <span className="campus-hero__community-meta"><strong>1K+</strong> Learners in our community</span>
         </div>
-        <div className="campus-hero__scroll" aria-hidden="true"><Mouse size={24} />Scroll to explore</div>
-        <p className="campus-hero__credit">Powered by μLearn SBC, CEC</p>
+        
+        <p className="campus-hero__credit">Powered by μLearn CEC, CHN</p>
       </div>
     </section>
   )
