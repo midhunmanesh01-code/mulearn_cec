@@ -1,7 +1,8 @@
-import { useId, useState, type CSSProperties } from 'react'
+import { useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { ArrowUpRight, BookOpen, CalendarDays, Mouse, Play, UserRound, Users } from 'lucide-react'
 import campusImage from '../../assets/hero/cec-campus.webp'
 import campusMobile from '../../assets/hero/cec-campus-mobile.webp'
+import communityAvatars from '../../assets/hero/reference-avatars.webp'
 import './Hero.css'
 
 const features = [
@@ -10,12 +11,156 @@ const features = [
   { label: 'Resources', detail: 'Learn. Build. Explore.', more: 'Find learning paths and starter material for your next build.', icon: BookOpen },
 ]
 
+const campusShape = "M .49 .075 C .59 .029 .77 .027 .91 .045 Q .97 .054 .96 .125 C .95 .18 .88 .225 .88 .32 C .88 .40 .91 .44 .90 .53 C .88 .71 .73 .87 .56 .923 C .37 .984 .16 .969 .104 .829 C .045 .68 .18 .53 .28 .403 C .39 .263 .41 .122 .49 .075 Z"
+const campusSweep = "M .45 0 H 1 V .22 C .91 .25 .85 .32 .85 .43 C .85 .61 .72 .79 .54 .90 C .35 1.015 .12 1.01 .076 .86 C .035 .72 .148 .59 .259 .462 C .368 .337 .427 .161 .45 0 Z"
+type OrbitPoint = { x: number; y: number }
+type OrbitGeometry = { width: number; height: number; rear: string; front: string; loop: string; beads?: OrbitPoint[] }
+
+function cardCenter(card: HTMLElement): OrbitPoint {
+  const [tx, ty] = getComputedStyle(card).translate.split(' ')
+  const shift = (value = '0', size: number) =>
+    (Number.parseFloat(value) || 0) * (value.endsWith('%') ? size / 100 : 1)
+  return {
+    x: card.offsetLeft + card.offsetWidth / 2 + shift(tx, card.offsetWidth),
+    y: card.offsetTop + card.offsetHeight / 2 + shift(ty, card.offsetHeight),
+  }
+}
+
+function connectCards(events: OrbitPoint, communities: OrbitPoint, resources: OrbitPoint, w: number, h: number): OrbitGeometry {
+  const point = ({ x, y }: OrbitPoint) => `${x} ${y}`
+  const left = `C ${events.x - w * .19} ${events.y + h * .12}
+    ${resources.x - w * .13} ${resources.y - h * .15} ${point(resources)}`
+  const face = `C ${resources.x + w * .24} ${resources.y + h * .22}
+    ${communities.x - w * .23} ${communities.y + h * .17} ${point(communities)}`
+  const top = `C ${communities.x + w * .24} ${communities.y - h * .29}
+    ${communities.x + w * .11} ${events.y - h * .32}
+    ${events.x + w * .56} ${events.y - h * .28}
+    S ${events.x + w * .18} ${events.y - h * .11} ${point(events)}`
+  return {
+    width: w,
+    height: h,
+    rear: `M ${point(communities)} ${top}`,
+    front: `M ${point(events)} ${left} ${face}`,
+    loop: `M ${point(events)} ${left} ${face} ${top} Z`,
+  }
+}
+
+// Coordinates traced against the supplied 1672 x 832 hero, below its navbar.
+const desktopCardPositions = [[954, 177], [1518, 297], [928, 526]] as const
+
+function referenceOrbit(art: HTMLDivElement, hero: HTMLElement, cards: HTMLElement[]): OrbitGeometry {
+  const stage = art.getBoundingClientRect()
+  const frame = hero.getBoundingClientRect()
+  const locate = (x: number, y: number) => ({
+    x: (x / 1672) * frame.width + frame.left - stage.left,
+    y: (y / 832) * frame.height + frame.top - stage.top,
+  })
+  const pt = (x: number, y: number) => {
+    const p = locate(x, y)
+    return `${p.x.toFixed(2)} ${p.y.toFixed(2)}`
+  }
+  desktopCardPositions.forEach(([x, y], index) => {
+    const p = locate(x, y)
+    const safeRight = frame.right - stage.left - cards[index].offsetWidth / 2 - 14
+    art.style.setProperty(`--hero-card-${index + 1}-x`, `${Math.min(p.x, safeRight).toFixed(2)}px`)
+    art.style.setProperty(`--hero-card-${index + 1}-y`, `${p.y.toFixed(2)}px`)
+  })
+
+  const from = pt(1355, 142)
+  const join = pt(838, 375)
+  const front = `C ${pt(1450, 89)} ${pt(1535, 71)} ${pt(1584, 109)}
+    C ${pt(1612, 132)} ${pt(1618, 157)} ${pt(1609, 184)}
+    C ${pt(1602, 266)} ${pt(1511, 378)} ${pt(1386, 455)}
+    C ${pt(1281, 521)} ${pt(1151, 571)} ${pt(1024, 588)}
+    C ${pt(917, 605)} ${pt(858, 585)} ${pt(828, 514)}
+    C ${pt(809, 464)} ${pt(821, 411)} ${join}`
+  const rear = `C ${pt(862, 316)} ${pt(920, 269)} ${pt(999, 228)}
+    C ${pt(1114, 168)} ${pt(1246, 199)} ${from}`
+  return {
+    width: art.clientWidth,
+    height: art.clientHeight,
+    front: `M ${from} ${front}`,
+    rear: `M ${join} ${rear}`,
+    loop: `M ${from} ${front} ${rear} Z`,
+    beads: [locate(838, 375), locate(1609, 184)],
+  }
+}
+
+function CampusOrbit({ geometry, id }: { geometry: OrbitGeometry; id: string }) {
+  const { width, height, rear, front, loop, beads } = geometry
+  const viewBox = `0 0 ${width} ${height}`
+  const track = `${id}-front-track`
+  const gradient = `${id}-orbit-light`
+  const beadFill = `${id}-orbit-bead`
+  return (
+    <>
+      <svg className="campus-hero__orbit campus-hero__orbit--rear" viewBox={viewBox} aria-hidden="true">
+        <path className="campus-hero__orbit-track" d={rear} />
+        <path className="campus-hero__orbit-pulse" d={loop} pathLength={100} />
+      </svg>
+      <svg className="campus-hero__orbit campus-hero__orbit--front" viewBox={viewBox} aria-hidden="true">
+        <defs>
+          <mask id={track} x={-width / 2} y={-height / 2} width={width * 2} height={height * 2} maskUnits="userSpaceOnUse">
+            <path d={front} fill="none" stroke="white" strokeWidth={9} strokeLinecap="round" />
+          </mask>
+          <radialGradient id={beadFill} cx="32%" cy="24%">
+            <stop offset="0%" stopColor="#ddf0ff" />
+            <stop offset="40%" stopColor="#73acf4" />
+            <stop offset="100%" stopColor="#265ac8" />
+          </radialGradient>
+          <linearGradient id={gradient} x1="8%" y1="15%" x2="89%" y2="75%">
+            <stop offset="0%" stopColor="#86a9ed" />
+            <stop offset="47%" stopColor="#eef5ff" />
+            <stop offset="100%" stopColor="#9abbfb" />
+          </linearGradient>
+        </defs>
+        <path className="campus-hero__orbit-track" d={front} style={{ stroke: `url(#${gradient})` }} />
+        <path className="campus-hero__orbit-pulse" d={loop} pathLength={100} mask={`url(#${track})`} />
+        {beads?.map(({ x, y }, index) => (
+          <circle className="campus-hero__orbit-bead" key={index} cx={x} cy={y} r={5.7} fill={`url(#${beadFill})`} />
+        ))}
+      </svg>
+    </>
+  )
+}
+
 export default function Hero() {
   const [openCard, setOpenCard] = useState<string | null>(null)
   const heroId = useId()
   const maskId = `${heroId}-campus-mask`
   const sweepId = `${heroId}-campus-sweep`
-  const orbitId = `${heroId}-orbit`
+
+  const artRef = useRef<HTMLDivElement>(null)
+  const [orbit, setOrbit] = useState<OrbitGeometry | null>(null)
+
+  useLayoutEffect(() => {
+    const art = artRef.current
+    if (!art) return
+    const cards = Array.from(art.querySelectorAll<HTMLElement>('.campus-hero__card'))
+    const hero = art.closest<HTMLElement>('.campus-hero')
+    if (cards.length !== 3 || !hero) return
+
+    const measure = () => {
+      const desktop = window.matchMedia('(min-width: 1050px)').matches
+      const [events, communities, resources] = cards.map(cardCenter)
+      const next = desktop ? referenceOrbit(art, hero, cards)
+        : connectCards(events, communities, resources, art.clientWidth, art.clientHeight)
+      setOrbit((previous) =>
+        previous?.loop === next.loop && previous.width === next.width && previous.height === next.height
+          ? previous : next)
+    }
+
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(art)
+    observer.observe(hero)
+    cards.forEach((card) => observer.observe(card))
+    window.addEventListener('resize', measure)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', measure)
+    }
+  }, [])
 
   return (
     <section className="campus-hero" aria-labelledby="campus-hero-title">
@@ -24,7 +169,7 @@ export default function Hero() {
           <p className="campus-hero__badge">μLearn SBC <span aria-hidden="true">·</span> CEC</p>
           <h1 id="campus-hero-title">Learn. Collaborate. <em>Grow.</em></h1>
           <p className="campus-hero__description">
-            A community-driven ecosystem for learners, builders and innovators at College of Engineering Chengannur.
+            A community-driven ecosystem for learners,<br className="campus-hero__desktop-break" /> builders and innovators at College of Engineering Chengannur.
           </p>
           <div className="campus-hero__actions">
             <a className="campus-hero__cta" href="https://mulearn.org/">
@@ -37,37 +182,22 @@ export default function Hero() {
           </div>
         </div>
 
-        <div className="campus-hero__art">
+        <div className="campus-hero__art" ref={artRef}>
           <svg className="campus-hero__shape" aria-hidden="true" width="0" height="0">
             <defs>
               <clipPath id={maskId} clipPathUnits="objectBoundingBox">
-                <path d="M .49 .075 C .59 .029 .77 .027 .91 .045 Q .97 .054 .96 .125 C .95 .18 .88 .225 .88 .32 C .88 .40 .91 .44 .90 .53 C .88 .71 .73 .87 .56 .923 C .37 .984 .16 .969 .104 .829 C .045 .68 .18 .53 .28 .403 C .39 .263 .41 .122 .49 .075 Z" />
+                <path d={campusShape} />
               </clipPath>
               <clipPath id={sweepId} clipPathUnits="objectBoundingBox">
-                <path d="M .45 0 H 1 V .22 C .91 .25 .85 .32 .85 .43 C .85 .61 .72 .79 .54 .90 C .35 1.015 .12 1.01 .076 .86 C .035 .72 .148 .59 .259 .462 C .368 .337 .427 .161 .45 0 Z" />
+                <path d={campusSweep} />
               </clipPath>
             </defs>
-          </svg>
-          <svg className="campus-hero__orbit campus-hero__orbit--back" viewBox="0 0 640 600" aria-hidden="true">
-            <path d="M104 402 C41 381 53 267 124 223 C221 164 506 98 568 161 C598 192 578 248 534 297" />
-            <circle cx="103" cy="240" r="4.5" />
           </svg>
           <picture className="campus-hero__photo" style={{ '--campus-mask': `url(#${maskId})`, '--campus-sweep': `url(#${sweepId})` } as CSSProperties}>
             <source media="(max-width: 700px)" srcSet={campusMobile} />
             <img src={campusImage} alt="College of Engineering Chengannur campus" width={1400} height={1412} fetchPriority="high" />
           </picture>
-          <svg className="campus-hero__orbit campus-hero__orbit--front" viewBox="0 0 640 600" aria-hidden="true">
-            <defs>
-              <linearGradient id={orbitId} x1="0%" y1="100%" x2="100%" y2="0%">
-                <stop offset="0%" stopColor="#88abf0" />
-                <stop offset="48%" stopColor="#eef5ff" />
-                <stop offset="100%" stopColor="#aec9ff" />
-              </linearGradient>
-            </defs>
-            <path d="M534 297 C479 372 325 465 174 476 C105 482 61 452 104 402" stroke={`url(#${orbitId})`} />
-            <circle cx="96" cy="457" r="4.5" />
-            <circle cx="556" cy="270" r="5" />
-          </svg>
+          {orbit && <CampusOrbit geometry={orbit} id={heroId} />}
           <span className="campus-hero__spark campus-hero__spark--one" aria-hidden="true" />
           <span className="campus-hero__spark campus-hero__spark--two" aria-hidden="true" />
           <ul className="campus-hero__features" aria-label="Explore the community">
@@ -102,7 +232,8 @@ export default function Hero() {
           <span className="campus-hero__avatars" aria-hidden="true">
             {[0, 1, 2, 3].map((n) => <UserRound key={n} size={25} />)}
           </span>
-          <span>Learners in our community</span>
+          <img className="campus-hero__reference-avatars" src={communityAvatars} alt="" width={114} height={36} loading="lazy" />
+          <span className="campus-hero__community-meta"><strong>1K+</strong> Learners in our community</span>
         </div>
         <div className="campus-hero__scroll" aria-hidden="true"><Mouse size={24} />Scroll to explore</div>
         <p className="campus-hero__credit">Powered by μLearn SBC, CEC</p>
