@@ -200,8 +200,9 @@
 }
 .campus-hero::before { bottom: -44%; left: -15%; background: #a9b9f947; }
 .campus-hero::after {
-  bottom: -34%;
-  right: -16%;
+  width: clamp(190px, 24vw, 420px);
+  bottom: -33%;
+  right: -12%;
   background: linear-gradient(140deg, #233e88, #93b4f6 68%, transparent);
 }
 .campus-hero__actions { display: flex; flex-wrap: wrap; align-items: center; gap: .85rem clamp(1rem, 2.6vw, 2.8rem); }
@@ -276,4 +277,26 @@
   }
 
   .campus-hero__photo img { object-position: 50% 52%; }
+}
+
+@media (min-width: 1050px) {
+  .campus-hero__card:nth-child(2) {
+    left: auto;
+    right: calc(-1 * clamp(26px, 7vw, 132px));
+    top: 73%;
+    translate: 0 -50%;
+  }
+
+  .campus-hero__card:nth-child(3) {
+    left: 9%;
+    top: 77%;
+  }
+}
+
+@media (min-width: 1050px) and (max-width: 1350px) {
+  .campus-hero__card:nth-child(2) { right: -4vw; }
+}
+
+@media (min-width: 1050px) and (max-width: 1150px) {
+  .campus-hero__card:nth-child(3) { top: calc(77% + 42px); }
 }
