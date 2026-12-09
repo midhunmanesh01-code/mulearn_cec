@@ -1,6 +1,7 @@
 ﻿import { useEffect, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { ArrowUpRight, Menu, X } from 'lucide-react'
+import mulearnLogo from '../../assets/logos/mulearn-logo.svg'
 import ThemeToggle from '../ui/ThemeToggle'
 import ScrollProgress from '../ui/ScrollProgress'
 
@@ -62,9 +63,12 @@ function Navbar() {
         transition={{ duration: reduceMotion ? 0 : 0.35, ease: [0.22, 1, 0.36, 1] }}
       >
         <div className="navbar__row">
-        <a className="brand" href="#home" onClick={closeMenu} aria-label="\u03bcLearn CEC home">
-          <span className="brand__name"><span className="brand__mu">{'\u03bc'}</span>Learn</span>
-          <span className="brand__chapter">CEC</span>
+        <a className="brand" href="#home" onClick={closeMenu} aria-label="\u03bcLearn CEC Campus Chapter home">
+          <img className="brand__logo" src={mulearnLogo} alt="" width="153" height="36" />
+          <span className="brand__chapter">
+            <span className="brand__chapter-code">CEC</span>
+            <span className="brand__chapter-label">CAMPUS CHAPTER</span>
+          </span>
         </a>
 
         <div className="navbar__links" aria-label="Primary">
